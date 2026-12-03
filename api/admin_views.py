@@ -1,4 +1,5 @@
 import json
+from typing import cast
 from uuid import uuid4
 
 from django import forms
@@ -37,7 +38,8 @@ class RedisItemsView(TemplateView):
         context["title"] = "Redis items"
         items = kwargs.get("items")
         if items is None:
-            items = [json.loads(value) for value in redis_client.hvals(ITEMS_KEY)]
+            values = cast(list[str], redis_client.hvals(ITEMS_KEY))
+            items = [json.loads(value) for value in values]
         context["items"] = items
         context["form"] = kwargs.get("form", RedisItemForm())
         return context

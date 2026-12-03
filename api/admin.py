@@ -1,3 +1,5 @@
+from typing import Any
+
 from django import forms
 from django.contrib import admin
 from django.core.exceptions import ValidationError
@@ -28,8 +30,10 @@ class AccountAdminForm(forms.ModelForm):
             "number_of_failed_attempts",
         ]
 
-    def clean(self):
+    def clean(self) -> dict[str, Any] | None:
         cleaned = super().clean()
+        if cleaned is None:
+            return None
         if cleaned.get("pan_card"):
             try:
                 self.instance.set_pan(cleaned["pan_card"])

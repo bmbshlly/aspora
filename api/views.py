@@ -3,10 +3,12 @@ import binascii
 import json
 import re
 from decimal import Decimal, InvalidOperation
+from typing import cast
 from uuid import UUID
 
 from django.contrib.auth import authenticate, get_user_model
 from django.db import IntegrityError, transaction
+from django.db.models import CharField
 from django.http import JsonResponse
 from django.utils.decorators import method_decorator
 from django.views import View
@@ -82,17 +84,37 @@ class AccountProvisionView(APIView):
         password = data.get("password")
         name = data.get("name")
         address = data.get("address")
-        if not all(isinstance(value, str) and value.strip() for value in (username, password, name, address)):
+        if (
+            not isinstance(username, str)
+            or not username.strip()
+            or not isinstance(password, str)
+            or not password.strip()
+            or not isinstance(name, str)
+            or not name.strip()
+            or not isinstance(address, str)
+            or not address.strip()
+        ):
             return self.error("REQUIRED_FIELDS", "username, password, name, and address are required.", 400)
         username = username.strip()
         name = name.strip()
         address = address.strip()
         User = get_user_model()
-        if len(username) > User._meta.get_field(User.USERNAME_FIELD).max_length:
+        username_field = User._meta.get_field(User.USERNAME_FIELD)
+        name_field = Account._meta.get_field("name")
+        address_field = Account._meta.get_field("address")
+        if not (
+            isinstance(username_field, CharField)
+            and isinstance(name_field, CharField)
+            and isinstance(address_field, CharField)
+        ):
+            raise TypeError("Account usernames, names, and addresses must use character fields.")
+        username_max_length = username_field.max_length
+        if username_max_length is not None and len(username) > username_max_length:
             return self.error("INVALID_USERNAME", "username is too long.", 400)
-        if (
-            len(name) > Account._meta.get_field("name").max_length
-            or len(address) > Account._meta.get_field("address").max_length
+        name_max_length = name_field.max_length
+        address_max_length = address_field.max_length
+        if (name_max_length is not None and len(name) > name_max_length) or (
+            address_max_length is not None and len(address) > address_max_length
         ):
             return self.error("INVALID_ACCOUNT_DETAILS", "name or address is too long.", 400)
 
@@ -310,7 +332,7 @@ def items(request):
             {"success": False, "code": "METHOD_NOT_ALLOWED", "message": "Only GET is supported."}, status=405
         )
     try:
-        records = redis_client.hgetall(ITEMS_KEY)
+        records = cast(dict[str, str], redis_client.hgetall(ITEMS_KEY))
         return JsonResponse(
             {
                 "success": True,
@@ -331,7 +353,7 @@ def item_detail(request, item_id):
             {"success": False, "code": "METHOD_NOT_ALLOWED", "message": "Only GET is supported."}, status=405
         )
     try:
-        record = redis_client.hget(ITEMS_KEY, item_id)
+        record = cast(str | None, redis_client.hget(ITEMS_KEY, item_id))
     except Exception:
         return JsonResponse(
             {"success": False, "code": "REDIS_UNAVAILABLE", "message": "Redis is unavailable."}, status=503

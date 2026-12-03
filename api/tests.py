@@ -2,6 +2,7 @@ import base64
 import json
 from decimal import Decimal
 from io import StringIO
+from typing import TypedDict
 
 from django.apps import apps
 from django.contrib.auth import get_user_model
@@ -14,6 +15,10 @@ from django.urls import reverse
 from api.models import Account, Transaction
 
 
+class AuthHeader(TypedDict):
+    HTTP_AUTHORIZATION: str
+
+
 class BankingAPITests(TestCase):
     def setUp(self):
         User = get_user_model()
@@ -22,7 +27,7 @@ class BankingAPITests(TestCase):
         self.recipient_user = User.objects.create_user(username="recipient", password="recipient-password")
         self.recipient = Account.objects.create(user=self.recipient_user, name="Recipient", currency="INR")
         token = base64.b64encode(b"client:client-password").decode()
-        self.auth = {"HTTP_AUTHORIZATION": f"Basic {token}"}
+        self.auth: AuthHeader = {"HTTP_AUTHORIZATION": f"Basic {token}"}
 
     def test_balance_requires_auth_and_returns_decimal_strings(self):
         self.assertEqual(self.client.get(reverse("account-balance")).status_code, 401)
@@ -117,7 +122,7 @@ class BankingAPITests(TestCase):
     def test_staff_can_create_account_with_initial_and_minimum_balance(self):
         User = get_user_model()
         User.objects.create_user(username="staff", password="staff-password", is_staff=True)
-        auth = {"HTTP_AUTHORIZATION": "Basic " + base64.b64encode(b"staff:staff-password").decode()}
+        auth: AuthHeader = {"HTTP_AUTHORIZATION": "Basic " + base64.b64encode(b"staff:staff-password").decode()}
         response = self.client.post(
             "/api/accounts/",
             json.dumps(
@@ -143,7 +148,7 @@ class BankingAPITests(TestCase):
     def test_account_creation_rejects_minimum_above_balance(self):
         User = get_user_model()
         User.objects.create_user(username="staff", password="staff-password", is_staff=True)
-        auth = {"HTTP_AUTHORIZATION": "Basic " + base64.b64encode(b"staff:staff-password").decode()}
+        auth: AuthHeader = {"HTTP_AUTHORIZATION": "Basic " + base64.b64encode(b"staff:staff-password").decode()}
         response = self.client.post(
             "/api/accounts/",
             json.dumps(
