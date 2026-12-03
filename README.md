@@ -2,6 +2,8 @@
 
 Django banking API for bank accounts and auditable transactions. Balances use decimal amounts, SQLite stores account and transaction data, and Redis coordinates transactions and backs the health check.
 
+For endpoint inputs, sample JSON, success responses, and error outcomes, see the [banking API reference](API.md).
+
 ## Fresh workspace setup
 
 Run these commands from the repository root. Use Python 3.12 or newer and Docker. If Redis is already available on port `6379`, skip the Docker command.
@@ -77,17 +79,9 @@ curl -sS -u john_demo:demo-pass-123 \
 
 Replaying the same request with the same `Idempotency-Key` returns `200 TRANSACTION_REPLAYED`; changing the request but reusing the key returns `409 IDEMPOTENCY_KEY_REUSED`.
 
-## API endpoints
+## API documentation
 
-| Method | Endpoint | Purpose |
-| --- | --- | --- |
-| `GET` | `/health/` | Check Django and Redis availability |
-| `GET` | `/api/accounts/balance/` | Read the authenticated user's account balance |
-| `POST` | `/api/transactions/start/` | Deposit, withdraw, or transfer |
-| `GET` | `/api/transactions/<txn_id>/status/` | Read the authenticated user's transaction status |
-| `POST` | `/api/accounts/` | Create a user/account; staff authorization required |
-
-`POST /api/transactions/start/` accepts JSON such as `{"operation_type":"WITHDRAWAL","amount":"25.00"}` or `{"operation_type":"TRANSFER","amount":"25.00","to_account_id":"<account-uuid>"}`. Deposits and cash transfers require a staff user. Regular account owners can transfer or withdraw. Amounts must be positive decimals with at most two fractional digits, and an operation cannot reduce the account below its minimum balance.
+See [API.md](API.md) for complete documentation of the three banking APIs, including inputs, sample requests and responses, success and error outcomes, and a first-run test flow.
 
 ## Checks
 
