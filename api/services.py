@@ -3,6 +3,7 @@ import json
 import threading
 from datetime import timedelta
 from decimal import Decimal
+from typing import cast
 
 from django.db import transaction
 from django.db.models import F
@@ -49,7 +50,7 @@ class BankingService:
         try:
             cls._reconcile_holds(user.pk)
             if idempotency_key:
-                cached = redis_client.get(f"tms:idempotency:{user.pk}:{idempotency_key}")
+                cached = cast(str | None, redis_client.get(f"tms:idempotency:{user.pk}:{idempotency_key}"))
                 if cached:
                     cached_result = json.loads(cached)
                     if cached_result["request_hash"] != digest:
@@ -144,6 +145,8 @@ class BankingService:
             if operation == Transaction.Type.TRANSFER:
                 if not recipient_id:
                     raise TransactionError("RECIPIENT_REQUIRED", "to_account_id is required for a transfer.")
+                if recipient_uuid is None:
+                    raise TransactionError("INVALID_RECIPIENT_ID", "to_account_id must be a valid account UUID.")
                 recipient = locked_accounts.get(recipient_uuid)
                 if recipient is None or recipient.status != Account.Status.ACTIVE:
                     raise TransactionError(
@@ -180,14 +183,12 @@ class BankingService:
             )
             hold_key = f"tms:debit-hold:{user.pk}:{txn.pk}"
             if direction == Transaction.Direction.DEBIT:
+                hold_values = cast(
+                    list[str | None],
+                    redis_client.mget(list(redis_client.scan_iter(match=f"tms:debit-hold:{user.pk}:*"))),
+                )
                 reserved = sum(
-                    (
-                        Decimal(value)
-                        for value in redis_client.mget(
-                            list(redis_client.scan_iter(match=f"tms:debit-hold:{user.pk}:*"))
-                        )
-                        if value
-                    ),
+                    (Decimal(value) for value in hold_values if value),
                     Decimal("0.00"),
                 )
                 redis_client.setex(hold_key, 3600, str(amount))

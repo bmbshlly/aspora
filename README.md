@@ -91,4 +91,4 @@ With the virtual environment activated and Redis running:
 make check
 ```
 
-Focused checks are available as `make lint`, `make typecheck`, `make security`, `make django-check`, `make migration-check`, and `make test`. `make check` includes the Django tests, which use Redis.
+Focused checks are available as `make lint`, `make typecheck`, `make security`, `make django-check`, `make migration-check`, and `make test`. `make check` includes the Django tests, which use Redis. The migration linter checks later migrations and skips the initial migration because its table-creation operations are expected to add non-null columns to new tables.
