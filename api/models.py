@@ -87,6 +87,9 @@ class Transaction(models.Model):
     to_account = models.ForeignKey(
         Account, on_delete=models.PROTECT, related_name="incoming_transactions", null=True, blank=True
     )
+    related_transaction = models.ForeignKey(
+        "self", on_delete=models.PROTECT, related_name="counter_entries", null=True, blank=True
+    )
     transaction_type = models.CharField(max_length=6, choices=Direction.choices)
     operation_type = models.CharField(max_length=20, choices=Type.choices)
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING)

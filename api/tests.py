@@ -3,6 +3,7 @@ import json
 from decimal import Decimal
 from io import StringIO
 from typing import TypedDict
+from uuid import uuid4
 
 from django.apps import apps
 from django.contrib.auth import get_user_model
@@ -87,17 +88,47 @@ class BankingAPITests(TestCase):
 
     def test_transfer_updates_both_balances_and_status_is_owner_scoped(self):
         payload = {"operation_type": "TRANSFER", "amount": "125.00", "to_account_id": str(self.recipient.pk)}
+        idempotency_key = f"transfer-test-{uuid4()}"
         response = self.client.post(
-            reverse("transaction-start"), json.dumps(payload), content_type="application/json", **self.auth
+            reverse("transaction-start"),
+            json.dumps(payload),
+            content_type="application/json",
+            HTTP_IDEMPOTENCY_KEY=idempotency_key,
+            **self.auth,
         )
         self.assertEqual(response.status_code, 201)
         txn_id = response.json()["data"]["txn_id"]
+        replay = self.client.post(
+            reverse("transaction-start"),
+            json.dumps(payload),
+            content_type="application/json",
+            HTTP_IDEMPOTENCY_KEY=idempotency_key,
+            **self.auth,
+        )
+        self.assertEqual(replay.status_code, 200)
+        self.assertEqual(replay.json()["data"]["txn_id"], txn_id)
         status = self.client.get(reverse("transaction-status", args=[txn_id]), **self.auth)
         self.assertEqual(status.json()["data"]["status"], "SUCCESS")
         self.account.refresh_from_db()
         self.recipient.refresh_from_db()
         self.assertEqual(self.account.balance, Decimal("875.00"))
         self.assertEqual(self.recipient.balance, Decimal("125.00"))
+        entries = Transaction.objects.filter(operation_type=Transaction.Type.TRANSFER).order_by("transaction_type")
+        self.assertEqual(entries.count(), 2)
+        debit = entries.get(transaction_type=Transaction.Direction.DEBIT)
+        credit = entries.get(transaction_type=Transaction.Direction.CREDIT)
+        self.assertEqual(str(debit.txn_id), txn_id)
+        self.assertEqual(debit.account, self.account)
+        self.assertEqual(credit.account, self.recipient)
+        self.assertEqual(credit.to_account, self.account)
+        self.assertEqual(credit.related_transaction, debit)
+        self.assertEqual(credit.user, self.recipient_user)
+        self.assertEqual(credit.amount, debit.amount)
+        self.assertEqual(credit.status, debit.status)
+        self.assertEqual(credit.completed_at, debit.completed_at)
+        self.assertEqual(credit.created_at, debit.created_at)
+        self.assertEqual(credit.idempotency_key, "")
+        self.assertEqual(entries.count(), 2)
 
     def test_invalid_amount_is_rejected(self):
         response = self.client.post(

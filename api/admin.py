@@ -58,9 +58,19 @@ class AccountAdmin(admin.ModelAdmin):
 
 @admin.register(Transaction)
 class TransactionAdmin(admin.ModelAdmin):
-    list_display = ("txn_id", "user", "operation_type", "amount", "currency", "status", "created_at")
+    list_display = (
+        "txn_id",
+        "user",
+        "account",
+        "transaction_type",
+        "operation_type",
+        "amount",
+        "currency",
+        "status",
+        "created_at",
+    )
     readonly_fields = [field.name for field in Transaction._meta.fields]
-    list_filter = ("status", "operation_type", "currency")
+    list_filter = ("status", "transaction_type", "operation_type", "currency")
     search_fields = ("txn_id", "user__username")
 
     def has_delete_permission(self, request, obj=None):

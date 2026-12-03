@@ -164,7 +164,7 @@ curl -i -u john_demo:demo-pass-123 \
 }
 ```
 
-`balance` is the authenticated sender's balance after the request. A newly accepted transaction returns `201`. Repeating a successful request with the same authenticated user's idempotency key and the same request returns `200 TRANSACTION_REPLAYED` and the original transaction ID. Repeating a failed insufficient-funds request returns `409 INSUFFICIENT_FUNDS` with its recorded transaction ID. Reusing a key with a different request returns `409 IDEMPOTENCY_KEY_REUSED`.
+`balance` is the authenticated sender's balance after the request. A successful `TRANSFER` creates two linked transaction rows: a sender `DEBIT` and recipient `CREDIT`, both with the same amount and status. The `txn_id` in the response identifies the sender's debit row; the Django admin table displays both rows with their account and direction. A newly accepted transaction returns `201`. Repeating a successful request with the same authenticated user's idempotency key and the same request returns `200 TRANSACTION_REPLAYED` and the original debit transaction ID. Repeating a failed insufficient-funds request returns `409 INSUFFICIENT_FUNDS` with its recorded transaction ID. Reusing a key with a different request returns `409 IDEMPOTENCY_KEY_REUSED`.
 
 ### Other outcomes
 
@@ -258,6 +258,6 @@ curl -i -u john_demo:demo-pass-123 \
 
 1. Run `python manage.py migrate`; in local `DEBUG=1` mode, this creates the two demo accounts with no transaction rows.
 2. Call the balance endpoint for `john_demo` and `sandy_demo` to inspect their starting balances without changing data.
-3. Optionally send a transfer request and then use its `txn_id` with the status endpoint.
+3. Send the test transfer request to create linked `DEBIT` and `CREDIT` rows, then use its `txn_id` to check the sender's debit row status.
 
-The optional transfer changes balances and adds a transaction. Omit it when you need to keep the database at its initial zero-transaction state.
+The test transfer changes both balances and creates the two corresponding transaction rows.

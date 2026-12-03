@@ -21,7 +21,7 @@ docker run --rm --detach --name aspora-redis -p 6379:6379 redis:7-alpine
 python manage.py migrate
 ```
 
-With the default local setting (`DEBUG=1`), `migrate` automatically creates one Django admin superuser and two demo users, `john_demo` and `sandy_demo`, on a fresh database. Their active INR accounts start at `10000.00` and `7500.00`, respectively. A fresh database has **zero transaction rows**. Seeding runs only when `DEBUG` is enabled; existing passwords and account balances are preserved.
+With the default local setting (`DEBUG=1`), `migrate` automatically creates one Django admin superuser and two demo users, `john_demo` and `sandy_demo`, on a fresh database. Their active INR accounts start at `10000.00` and `7500.00`, respectively. A fresh database has **zero transaction rows** until you send the test transfer below. Seeding runs only when `DEBUG` is enabled; existing passwords and account balances are preserved.
 
 All seeded credentials are for local development only:
 
@@ -58,7 +58,7 @@ curl -sS -u john_demo:demo-pass-123 http://127.0.0.1:8000/api/accounts/balance/
 curl -sS -u sandy_demo:demo-pass-123 http://127.0.0.1:8000/api/accounts/balance/
 ```
 
-To test a transfer, get `sandy_demo`'s account UUID from the local database, then use it below. This optional request creates a transaction, so run the balance checks first if you want to preserve the fresh zero-transaction state.
+To test a transfer, get `sandy_demo`'s account UUID from the local database, then use it below. This request creates two linked transaction rows: a `DEBIT` for `john_demo` and a `CREDIT` for `sandy_demo`. Run the balance checks first if you want to see the starting balances.
 
 ```sh
 RECIPIENT_ACCOUNT_ID=$(python manage.py shell -c "from api.models import Account; print(Account.objects.get(user__username='sandy_demo').account_id)")
@@ -69,7 +69,7 @@ curl -i -u john_demo:demo-pass-123 \
   http://127.0.0.1:8000/api/transactions/start/
 ```
 
-Expect HTTP `201` and `"code":"TRANSACTION_SUCCESS"`. Save `data.txn_id` from the response and check its status:
+Expect HTTP `201` and `"code":"TRANSACTION_SUCCESS"`. The transfer rows appear separately in Django admin with their account and `DEBIT`/`CREDIT` direction. Save `data.txn_id` from the response; it identifies the sender's `DEBIT` row for the status check:
 
 ```sh
 TXN_ID="<txn-id-from-transfer-response>"

@@ -203,13 +203,28 @@ class BankingService:
                     return txn, False
             else:
                 Account.objects.filter(account_id=account.pk).update(balance=F("balance") + amount)
+            completed_at = timezone.now()
             if recipient is not None:
                 Account.objects.filter(account_id=recipient.pk).update(balance=F("balance") + amount)
+                credit = Transaction.objects.create(
+                    user=recipient.user,
+                    account=recipient,
+                    to_account=account,
+                    related_transaction=txn,
+                    transaction_type=Transaction.Direction.CREDIT,
+                    operation_type=operation,
+                    status=Transaction.Status.SUCCESS,
+                    amount=amount,
+                    currency=account.currency,
+                    failure_code=None,
+                    completed_at=completed_at,
+                )
+                Transaction.objects.filter(pk=credit.pk).update(created_at=txn.created_at)
             Account.objects.filter(account_id=account.pk).update(
                 number_of_failed_attempts=0, last_transaction_failed_at=None
             )
             txn.status = Transaction.Status.SUCCESS
-            txn.completed_at = timezone.now()
+            txn.completed_at = completed_at
             txn.save(update_fields=["status", "completed_at"])
             redis_client.delete(hold_key)
             return txn, False
