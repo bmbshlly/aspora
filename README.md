@@ -95,7 +95,7 @@ Focused checks are available as `make lint`, `make typecheck`, `make security`, 
 
 ## Screenshots
 
-The screenshots below show the Django admin account and transaction views. Identifying account and transaction values have been redacted.
+The screenshots below show the Django admin account and transaction views with the displayed details.
 
 ### Accounts
 
