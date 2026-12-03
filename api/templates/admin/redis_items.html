@@ -1,0 +1,24 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+{% block breadcrumbs %}<div class="breadcrumbs"><a href="{% url 'admin:index' %}">Home</a> › Redis items</div>{% endblock %}
+{% block content %}
+<h1>Redis items</h1>
+<p>Application items stored in the Redis hash <code>aspora:items</code>.</p>
+{% if redis_error %}<p class="errornote">Redis is unavailable.</p>{% endif %}
+<div id="content-main">
+  <h2>Stored items ({{ items|length }})</h2>
+  {% for item in items %}
+    <fieldset class="module aligned">
+      <h2>{{ item.id }}</h2>
+      <form method="post">{% csrf_token %}
+        <input type="hidden" name="item_id" value="{{ item.id }}">
+        <div class="form-row"><label for="item-{{ item.id }}">JSON data</label><textarea id="item-{{ item.id }}" name="value" rows="8" cols="80">{{ item|pprint }}</textarea></div>
+        <button type="submit" class="default">Save changes</button>
+      </form>
+      <form method="post">{% csrf_token %}<input type="hidden" name="delete_id" value="{{ item.id }}"><button type="submit">Delete</button></form>
+    </fieldset>
+  {% empty %}<p>No Redis items yet.</p>{% endfor %}
+  <h2>Add an item</h2>
+  <form method="post" class="module aligned">{% csrf_token %}{{ form.as_p }}<button type="submit" class="default">Add item</button></form>
+</div>
+{% endblock %}

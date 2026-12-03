@@ -1,0 +1,8 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+{% block content %}
+<div id="content-main">
+  <p><a class="button" href="{% url 'admin-redis-items' %}">View and edit Redis items</a></p>
+  {% if app_list %}{% include "admin/app_list.html" with app_list=app_list show_changelinks=True %}{% else %}<p>{% translate "You don't have permission to view or edit anything." %}</p>{% endif %}
+</div>
+{% endblock %}
