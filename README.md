@@ -92,3 +92,23 @@ make check
 ```
 
 Focused checks are available as `make lint`, `make typecheck`, `make security`, `make django-check`, `make migration-check`, and `make test`. `make check` includes the Django tests, which use Redis. The migration linter checks later migrations and skips the initial migration because its table-creation operations are expected to add non-null columns to new tables.
+
+## Screenshots
+
+The screenshots below show the Django admin account and transaction views. Identifying account and transaction values have been redacted.
+
+### Accounts
+
+![Django admin account list](docs/images/accounts.png)
+
+### Transactions
+
+![Django admin transaction list](docs/images/transactions.png)
+
+### Transaction details
+
+![Django admin transaction details](docs/images/transaction-detail.png)
+
+### Account details
+
+![Django admin account details](docs/images/account-detail.png)
