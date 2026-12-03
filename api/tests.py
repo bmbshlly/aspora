@@ -1,9 +1,14 @@
 import base64
 import json
 from decimal import Decimal
+from io import StringIO
 
+from django.apps import apps
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.core.management import call_command
+from django.core.management.base import CommandError
+from django.db.models.signals import post_migrate
+from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from api.models import Account, Transaction
@@ -175,3 +180,79 @@ class BankingAPITests(TestCase):
         )
         self.assertEqual(response.status_code, 403)
         self.assertFalse(get_user_model().objects.filter(username="unauthorized-user").exists())
+
+
+@override_settings(DEBUG=True)
+class BootstrapDemoCommandTests(TestCase):
+    def test_bootstrap_creates_two_funded_accounts_without_transactions(self):
+        output = StringIO()
+
+        call_command("bootstrap_demo", stdout=output)
+
+        User = get_user_model()
+        admin = User.objects.get(username="admin")
+        self.assertTrue(admin.is_staff)
+        self.assertTrue(admin.is_superuser)
+        self.assertTrue(admin.check_password("admin"))
+        users = User.objects.filter(username__in=("john_demo", "sandy_demo"))
+        self.assertEqual(users.count(), 2)
+        self.assertTrue(all(user.check_password("demo-pass-123") for user in users))
+        accounts = Account.objects.filter(user__in=users)
+        self.assertEqual(accounts.count(), 2)
+        self.assertEqual(
+            dict(accounts.values_list("user__username", "balance")),
+            {"john_demo": Decimal("10000.00"), "sandy_demo": Decimal("7500.00")},
+        )
+        self.assertEqual(Account.objects.count(), 2)
+        self.assertEqual(Transaction.objects.count(), 0)
+        self.assertIn("no transactions were created", output.getvalue())
+        self.assertIn("john_demo:", output.getvalue())
+        self.assertIn("sandy_demo:", output.getvalue())
+        self.assertIn("admin / admin", output.getvalue())
+
+    def test_post_migrate_seeds_demo_accounts(self):
+        Account.objects.all().delete()
+        get_user_model().objects.all().delete()
+
+        app_config = apps.get_app_config("api")
+        post_migrate.send(sender=app_config, app_config=app_config, apps=apps, using="default")
+
+        self.assertEqual(Account.objects.count(), 2)
+        self.assertTrue(get_user_model().objects.get(username="admin").check_password("admin"))
+
+    @override_settings(DEBUG=False)
+    def test_bootstrap_is_disabled_when_debug_is_off(self):
+        Account.objects.all().delete()
+        get_user_model().objects.all().delete()
+
+        with self.assertRaises(CommandError):
+            call_command("bootstrap_demo", stdout=StringIO())
+
+        self.assertFalse(get_user_model().objects.filter(username="admin").exists())
+
+    def test_bootstrap_is_idempotent_and_does_not_reset_accounts(self):
+        call_command("bootstrap_demo", stdout=StringIO())
+        john = Account.objects.get(user__username="john_demo")
+        john.balance = Decimal("750.00")
+        john.save(update_fields=["balance"])
+        admin = get_user_model().objects.get(username="admin")
+        admin.set_password("custom-admin-password")
+        admin.save(update_fields=["password"])
+        txn = Transaction.objects.create(
+            user=john.user,
+            account=john,
+            transaction_type=Transaction.Direction.DEBIT,
+            operation_type=Transaction.Type.WITHDRAWAL,
+            status=Transaction.Status.SUCCESS,
+            amount=Decimal("10.00"),
+            currency="INR",
+        )
+
+        call_command("bootstrap_demo", stdout=StringIO())
+
+        john.refresh_from_db()
+        admin.refresh_from_db()
+        self.assertEqual(john.balance, Decimal("750.00"))
+        self.assertTrue(admin.check_password("custom-admin-password"))
+        self.assertTrue(Transaction.objects.filter(pk=txn.pk).exists())
+        self.assertEqual(Transaction.objects.count(), 1)

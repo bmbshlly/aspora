@@ -14,7 +14,7 @@ INSTALLED_APPS = [
     "django.contrib.messages",
     "django.contrib.staticfiles",
     "django_migration_linter",
-    "api",
+    "api.apps.ApiConfig",
 ]
 
 MIDDLEWARE = [
