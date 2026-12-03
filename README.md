@@ -13,7 +13,7 @@ Install the development checkers once, then run the full suite from the project 
 make check
 ```
 
-`make check` runs Ruff lint and format checks, mypy with Django type stubs, Bandit, Django system checks, both migration checks, and the Django test suite. It runs every check and returns a failure status if any check fails. The migration checks detect model changes without migration files and unapplied migrations in the local database; they do not prove a migration is safe for every production database. Redis must be running for the existing transaction tests.
+`make check` runs Ruff lint and format checks, mypy with Django type stubs, Bandit, Django system checks, Django's migration consistency checks, the Django migration linter, and the test suite. It runs every check and returns a failure status if any check fails. Migration checks do not prove a migration is safe for every production database. Redis must be running for the existing transaction tests.
 
 For focused runs, use `make lint`, `make typecheck`, `make security`, `make django-check`, `make migration-check`, or `make test`. `make fix` applies Ruff's safe lint fixes and formatting, after which `make check` should be run again.
 

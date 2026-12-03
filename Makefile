@@ -26,6 +26,7 @@ django-check:
 migration-check:
 	$(PYTHON) manage.py makemigrations --check --dry-run
 	$(PYTHON) manage.py migrate --check
+	$(PYTHON) manage.py lintmigrations --warnings-as-errors --ignore-initial-migrations
 
 test:
 	$(PYTHON) manage.py test
